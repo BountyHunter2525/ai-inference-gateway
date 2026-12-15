@@ -1205,7 +1205,7 @@ el.refreshAdminBtn?.addEventListener('click', refreshAdminPanel);
 el.applyAuditFilters?.addEventListener('click', refreshAuditLog);
 
 /* ════════════════════════════════════════════
-   Bootstrap & Background Polling (6s)
+   Bootstrap & Background Polling (20s)
 ════════════════════════════════════════════ */
 checkGatewayHealth();
 refreshCacheStats();
@@ -1215,4 +1215,4 @@ setInterval(() => {
   refreshCacheStats();
   const monTab = document.getElementById('tab-monitoring');
   if (monTab && monTab.classList.contains('active')) refreshMonitoring();
-}, 6000);
+}, 20000);

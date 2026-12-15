@@ -375,8 +375,11 @@ class SemanticCacheManager:
 
         if self.redis_client:
             try:
-                hits   = int(self.redis_client.get("nexus:stats:hits")   or 0)
-                misses = int(self.redis_client.get("nexus:stats:misses") or 0)
+                hits_raw, misses_raw = self.redis_client.mget(
+                    "nexus:stats:hits", "nexus:stats:misses"
+                )
+                hits = int(hits_raw or 0)
+                misses = int(misses_raw or 0)
             except Exception:
                 hits, misses = self._hits, self._misses
         else:
@@ -436,13 +439,13 @@ class SemanticCacheManager:
         count = 0
         if self.redis_client:
             try:
-                key_ids = self.redis_client.smembers("nexus:cache:active_keys")
+                key_ids = list(self.redis_client.smembers("nexus:cache:active_keys"))
                 count = len(key_ids)
+                pipe = self.redis_client.pipeline()
                 for eid in key_ids:
-                    self.redis_client.delete(f"nexus:cache:item:{eid}")
-                self.redis_client.delete("nexus:cache:active_keys")
-                self.redis_client.delete("nexus:stats:hits")
-                self.redis_client.delete("nexus:stats:misses")
+                    pipe.delete(f"nexus:cache:item:{eid}")
+                pipe.delete("nexus:cache:active_keys", "nexus:stats:hits", "nexus:stats:misses")
+                pipe.execute()
             except Exception as exc:
                 logger.error(f"Error clearing Redis cache: {exc}")
 
@@ -463,8 +466,10 @@ class SemanticCacheManager:
         if self.redis_client:
             try:
                 key = f"nexus:cache:item:{item.entry_id}"
-                self.redis_client.setex(key, remaining_ttl, json.dumps(item.to_dict()))
-                self.redis_client.sadd("nexus:cache:active_keys", item.entry_id)
+                pipe = self.redis_client.pipeline()
+                pipe.setex(key, remaining_ttl, json.dumps(item.to_dict()))
+                pipe.sadd("nexus:cache:active_keys", item.entry_id)
+                pipe.execute()
                 return
             except Exception as exc:
                 logger.error(f"Redis persist error: {exc}. Writing to memory fallback.")
@@ -493,17 +498,19 @@ class SemanticCacheManager:
 
         if self.redis_client:
             try:
-                key_ids = self.redis_client.smembers("nexus:cache:active_keys")
+                key_ids = list(self.redis_client.smembers("nexus:cache:active_keys"))
+                if not key_ids:
+                    return active
+                redis_keys = [f"nexus:cache:item:{entry_id}" for entry_id in key_ids]
+                raw_values = self.redis_client.mget(redis_keys)
                 expired_keys = []
-                for entry_id in key_ids:
-                    data = self.redis_client.get(f"nexus:cache:item:{entry_id}")
+                for entry_id, data in zip(key_ids, raw_values):
                     if data:
                         active.append(CachedItem.from_dict(json.loads(data)))
                     else:
                         expired_keys.append(entry_id)
                 if expired_keys:
                     self.redis_client.srem("nexus:cache:active_keys", *expired_keys)
-                    # Adjust gauge for naturally-expired entries
                     _metrics().CACHE_ENTRIES_GAUGE.dec(len(expired_keys))
                 return active
             except Exception as exc:

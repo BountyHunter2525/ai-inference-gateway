@@ -83,18 +83,22 @@ def log_event(
         raw = json.dumps(event)
 
         r = _redis()
+        wrote_redis = False
         if r:
             try:
-                r.lpush(_REDIS_KEY, raw)
-                r.ltrim(_REDIS_KEY, 0, _MAX_REDIS_ENTRIES - 1)
-                return
+                pipe = r.pipeline()
+                pipe.lpush(_REDIS_KEY, raw)
+                pipe.ltrim(_REDIS_KEY, 0, _MAX_REDIS_ENTRIES - 1)
+                pipe.execute()
+                wrote_redis = True
             except Exception as exc:
                 logger.debug(f"Audit log Redis write failed: {exc}. Falling back to memory.")
 
-        # In-memory fallback — prepend (newest first) and trim
-        _memory_log.insert(0, event)
-        if len(_memory_log) > _MAX_REDIS_ENTRIES:
-            del _memory_log[_MAX_REDIS_ENTRIES:]
+        if not wrote_redis:
+            # In-memory fallback — prepend (newest first) and trim
+            _memory_log.insert(0, event)
+            if len(_memory_log) > _MAX_REDIS_ENTRIES:
+                del _memory_log[_MAX_REDIS_ENTRIES:]
 
         # Prometheus
         try:
