@@ -325,6 +325,27 @@ class TestSemanticCacheManager:
         # At 0.50 an exact-same vector must always hit
         assert hit_lenient is True
 
+    def test_tenant_isolation(self, fresh_cache):
+        vec = self._vec()
+        fresh_cache.store(self.PROMPT, self.RESPONSE, "m", "mock", vec, 10, 120, tenant_id="tenant-a")
+        hit_a, item_a, _ = fresh_cache.find_similar(self.PROMPT, vec, tenant_id="tenant-a")
+        hit_b, item_b, _ = fresh_cache.find_similar(self.PROMPT, vec, tenant_id="tenant-b")
+        assert hit_a is True
+        assert item_a is not None
+        assert hit_b is False
+        assert item_b is None
+
+    def test_compare_against_cache_does_not_mutate_stats(self, fresh_cache):
+        vec = self._vec()
+        fresh_cache.store(self.PROMPT, self.RESPONSE, "m", "mock", vec, 10, 120, tenant_id="demo")
+        before = fresh_cache.get_stats()
+        matches = fresh_cache.compare_against_cache(vec, threshold=0.92, tenant_id="demo")
+        after = fresh_cache.get_stats()
+        assert len(matches) == 1
+        assert matches[0]["would_hit"] is True
+        assert before["hits"] == after["hits"]
+        assert before["misses"] == after["misses"]
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # SlidingWindowRateLimiter

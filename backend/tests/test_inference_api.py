@@ -261,6 +261,34 @@ class TestCacheAdminEndpoints:
         r = client.delete(CLEAR_URL)
         assert r.status_code == 401
 
+    def test_compare_endpoint_direct_and_cache(self, client, isolated_api_cache, allow_all_rate_limiter):
+        _infer(client, "What is the capital of France?")
+        r = client.post(
+            "/api/v1/cache/compare",
+            json={
+                "prompt": "What is the capital of France?",
+                "reference_prompt": "What is France's capital city?",
+                "threshold": 0.90,
+            },
+            headers={"X-API-Key": VALID_KEY},
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert data["is_volatile"] is False
+        assert data["ttl_category"] == "factual"
+        assert data["direct_similarity"] is not None
+        assert len(data["matches"]) == 1
+        assert data["matches"][0]["would_hit"] is True
+
+    def test_admin_prefix_key_lookup(self, client, allow_all_rate_limiter):
+        from app.config import settings
+        r = client.get(
+            "/api/v1/admin/keys/sk-nexus-dev-dem/usage",
+            headers={"X-API-Key": settings.ADMIN_API_KEY},
+        )
+        assert r.status_code == 200
+        assert r.json()["tenant_id"] == "demo"
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Prometheus metrics endpoint

@@ -32,13 +32,43 @@ def embedder():
 
 # ── Isolated in-memory cache ──────────────────────────────────────────────────
 
+@pytest.fixture(scope="session", autouse=True)
+def isolate_test_settings():
+    """Ensure local .env keys do not leak real external calls into offline unit tests."""
+    from app.config import settings
+
+    orig = (
+        settings.DEFAULT_LLM_PROVIDER,
+        settings.GROQ_API_KEY,
+        settings.OPENAI_API_KEY,
+        settings.HF_API_TOKEN,
+        settings.OPENROUTER_API_KEY,
+        settings.ANTHROPIC_API_KEY,
+    )
+    settings.DEFAULT_LLM_PROVIDER = "mock"
+    settings.GROQ_API_KEY = None
+    settings.OPENAI_API_KEY = None
+    settings.HF_API_TOKEN = None
+    settings.OPENROUTER_API_KEY = None
+    settings.ANTHROPIC_API_KEY = None
+    yield
+    (
+        settings.DEFAULT_LLM_PROVIDER,
+        settings.GROQ_API_KEY,
+        settings.OPENAI_API_KEY,
+        settings.HF_API_TOKEN,
+        settings.OPENROUTER_API_KEY,
+        settings.ANTHROPIC_API_KEY,
+    ) = orig
+
+
 @pytest.fixture()
 def fresh_cache():
     """
     A brand-new SemanticCacheManager with in-memory backend.
     Cleared before being handed to the test so nothing leaks between runs.
     """
-    cache = SemanticCacheManager()
+    cache = SemanticCacheManager(connect_redis=False)
     cache.clear_all()
     return cache
 
@@ -67,7 +97,7 @@ def isolated_api_cache(monkeypatch):
     import app.api.v1.inference as inf_mod
     import app.services.rate_limiter as rl_mod
 
-    fresh = SemanticCacheManager()
+    fresh = SemanticCacheManager(connect_redis=False)
     fresh.clear_all()
 
     monkeypatch.setattr(inf_mod, "semantic_cache", fresh)

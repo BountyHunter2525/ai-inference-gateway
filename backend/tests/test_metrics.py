@@ -15,9 +15,9 @@ from prometheus_client import REGISTRY
 def _counter_value(metric_name: str, **labels) -> float:
     """Return the current value of a labelled counter from the global registry."""
     try:
-        sample_suffix = "_total"
+        base_name = metric_name.removesuffix("_total")
         for metric in REGISTRY.collect():
-            if metric.name == metric_name or metric.name == metric_name + sample_suffix:
+            if metric.name in (metric_name, base_name):
                 for sample in metric.samples:
                     if sample.name.endswith("_total") or sample.name == metric.name:
                         if all(sample.labels.get(k) == v for k, v in labels.items()):
