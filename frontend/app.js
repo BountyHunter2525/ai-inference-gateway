@@ -3,9 +3,9 @@
    Playground, Similarity Lab, Observability & Admin
 ═══════════════════════════════════════════════════════ */
 
-const API_BASE = window.location.origin.includes('8000')
-  ? window.location.origin
-  : 'http://localhost:8000';
+const API_BASE = window.location.protocol === 'file:' || ['5500', '3000', '5173'].includes(window.location.port)
+  ? 'http://localhost:8000'
+  : window.location.origin;
 
 /* ── DOM References ── */
 const el = {

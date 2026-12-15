@@ -130,7 +130,11 @@ class SemanticCacheManager:
     def _init_backend(self):
         try:
             r = redis.Redis.from_url(
-                settings.REDIS_URL, decode_responses=True, socket_connect_timeout=2
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=5,
+                socket_timeout=5,
+                retry_on_timeout=True,
             )
             r.ping()
             self.redis_client = r
