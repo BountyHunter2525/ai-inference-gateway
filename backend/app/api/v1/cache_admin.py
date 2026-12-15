@@ -1,16 +1,23 @@
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.api.deps import verify_api_key
+from app.config import settings
 from app.schemas.inference import (
     CacheClearResponse,
+    CacheCompareMatch,
+    CacheCompareRequest,
+    CacheCompareResponse,
     CacheEvictResponse,
     CacheInspectResponse,
     CacheStatsResponse,
     CacheWarmRequest,
     CacheWarmResponse,
 )
+from app.services.cache_ttl_policy import ttl_policy
+from app.services.embedder import embedder_service
+from app.services.query_classifier import is_volatile_query
 from app.services.semantic_cache import semantic_cache
 
 router = APIRouter(prefix="/cache", tags=["Cache Management"])
@@ -45,6 +52,7 @@ async def clear_cache(api_key: str = Depends(verify_api_key)):
 @router.post("/warm", response_model=CacheWarmResponse)
 async def warm_cache(
     body: CacheWarmRequest,
+    request: Request,
     api_key: str = Depends(verify_api_key),
 ):
     """
@@ -58,10 +66,12 @@ async def warm_cache(
     """
     from app.services.cache_warming import run_warmup  # noqa: PLC0415
 
+    tenant_id = getattr(request.state, "tenant_id", "default") if hasattr(request, "state") else "default"
     result = await run_warmup(
         queries=body.queries,
         provider=body.provider,
         model=body.model,
+        tenant_id=tenant_id,
     )
     return CacheWarmResponse(**result)
 
@@ -115,6 +125,7 @@ async def inspect_entry(
         response=item.response,
         model=item.model,
         provider=item.provider,
+        tenant_id=item.tenant_id,
         created_at=item.created_at,
         ttl_seconds=item.ttl_seconds,
         ttl_category=item.ttl_category,
@@ -122,4 +133,51 @@ async def inspect_entry(
         access_count=item.access_count,
         last_accessed=item.last_accessed,
         tokens=item.tokens,
+    )
+
+
+@router.post("/compare", response_model=CacheCompareResponse)
+async def compare_prompt_similarity(
+    body: CacheCompareRequest,
+    request: Request,
+    api_key: str = Depends(verify_api_key),
+):
+    """
+    Analyze a prompt's volatility, adaptive TTL tier, and cosine similarity
+    against an optional reference prompt or active cache entries without invoking an LLM.
+    """
+    threshold = body.threshold if body.threshold is not None else settings.SIMILARITY_THRESHOLD
+    tenant_id = getattr(request.state, "tenant_id", None) if hasattr(request, "state") else None
+
+    is_volatile, volatile_reason = is_volatile_query(body.prompt)
+    decision = ttl_policy.decide(body.prompt)
+    query_vec = embedder_service.embed_text(body.prompt)
+
+    direct_sim: float | None = None
+    direct_hit: bool | None = None
+    if body.reference_prompt and body.reference_prompt.strip():
+        ref_vec = embedder_service.embed_text(body.reference_prompt.strip())
+        direct_sim = round(
+            max(0.0, embedder_service.cosine_similarity(query_vec, ref_vec)), 4
+        )
+        direct_hit = direct_sim >= threshold
+
+    raw_matches = semantic_cache.compare_against_cache(
+        query_vector=query_vec,
+        threshold=threshold,
+        tenant_id=tenant_id,
+        top_k=5,
+    )
+
+    return CacheCompareResponse(
+        prompt=body.prompt,
+        threshold=threshold,
+        embedder_model=embedder_service.model_name,
+        is_volatile=is_volatile,
+        volatile_reason=volatile_reason,
+        ttl_category=decision.category,
+        recommended_ttl_seconds=decision.ttl_seconds,
+        direct_similarity=direct_sim,
+        direct_would_hit=direct_hit,
+        matches=[CacheCompareMatch(**m) for m in raw_matches],
     )

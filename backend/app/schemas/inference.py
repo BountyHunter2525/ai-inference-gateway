@@ -15,6 +15,9 @@ class InferenceRequest(BaseModel):
     max_tokens: int | None = Field(256, ge=1, le=4096)
     bypass_cache: bool | None = Field(False, description="Force fresh inference, bypassing cache")
     custom_ttl_seconds: int | None = Field(None, description="Custom TTL for this response if cached")
+    similarity_threshold: float | None = Field(
+        None, ge=0.5, le=1.0, description="Optional override for cosine similarity threshold (0.50–1.00)"
+    )
 
 
 class InferenceResponse(BaseModel):
@@ -40,6 +43,9 @@ class CacheEntryInfo(BaseModel):
     id: str
     prompt: str
     response_preview: str
+    model: str = "nexus-mock-v1"
+    provider: str = "mock"
+    tenant_id: str = "default"
     created_at: float
     expires_in_seconds: float
     ttl_category: str = "general"
@@ -53,6 +59,7 @@ class CacheStatsResponse(BaseModel):
     misses: int
     hit_ratio: float
     storage_backend: str
+    similarity_threshold: float = 0.92
     max_entries: int = 500
     entries: list[CacheEntryInfo] = []
     ttl_category_counts: dict[str, int] = {}
@@ -90,6 +97,7 @@ class CacheInspectResponse(BaseModel):
     response: str
     model: str
     provider: str
+    tenant_id: str = "default"
     created_at: float
     ttl_seconds: int
     ttl_category: str
@@ -97,6 +105,38 @@ class CacheInspectResponse(BaseModel):
     access_count: int
     last_accessed: float
     tokens: int
+
+
+class CacheCompareRequest(BaseModel):
+    prompt: str = Field(..., min_length=1, description="Prompt to analyze and compare")
+    reference_prompt: str | None = Field(
+        None, description="Optional second prompt to compare directly against"
+    )
+    threshold: float | None = Field(
+        None, ge=0.5, le=1.0, description="Similarity threshold to evaluate hit/miss"
+    )
+
+
+class CacheCompareMatch(BaseModel):
+    entry_id: str
+    prompt: str
+    similarity_score: float
+    would_hit: bool
+    ttl_category: str
+    expires_in_seconds: int
+
+
+class CacheCompareResponse(BaseModel):
+    prompt: str
+    threshold: float
+    embedder_model: str
+    is_volatile: bool
+    volatile_reason: str | None = None
+    ttl_category: str
+    recommended_ttl_seconds: int
+    direct_similarity: float | None = None
+    direct_would_hit: bool | None = None
+    matches: list[CacheCompareMatch] = []
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -109,6 +149,8 @@ class HealthResponse(BaseModel):
     backend_storage: str
     default_provider: str
     embedder_ready: bool
+    embedder_model: str = "hash-fallback"
+    similarity_threshold: float = 0.92
 
 
 # ─────────────────────────────────────────────────────────────────────────────

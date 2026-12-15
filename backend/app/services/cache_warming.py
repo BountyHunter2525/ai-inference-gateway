@@ -32,6 +32,7 @@ async def run_warmup(
     queries: list[str] | None = None,
     provider: str = "mock",
     model: str = "nexus-mock-v1",
+    tenant_id: str = "default",
 ) -> dict[str, Any]:
     """
     Execute a cache warm-up pass.
@@ -93,7 +94,7 @@ async def run_warmup(
 
     # Bulk-store all generated entries (skips existing near-duplicates)
     if entries:
-        stored = semantic_cache.warm_from_list(entries)
+        stored = semantic_cache.warm_from_list(entries, tenant_id=tenant_id)
         CACHE_WARMUP_ENTRIES_TOTAL.inc(stored)
 
     elapsed = round((time.time() - t0) * 1000, 1)

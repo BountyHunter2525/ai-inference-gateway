@@ -53,6 +53,7 @@ class CachedItem:
         ttl_category: str = "general",
         access_count: int = 0,
         last_accessed: float | None = None,
+        tenant_id: str = "default",
     ):
         self.entry_id = entry_id
         self.prompt = prompt
@@ -66,6 +67,7 @@ class CachedItem:
         self.ttl_category = ttl_category
         self.access_count = access_count
         self.last_accessed: float = last_accessed or created_at
+        self.tenant_id = tenant_id
 
     def is_expired(self) -> bool:
         return (time.time() - self.created_at) > self.ttl_seconds
@@ -89,6 +91,7 @@ class CachedItem:
             "ttl_category": self.ttl_category,
             "access_count": self.access_count,
             "last_accessed": self.last_accessed,
+            "tenant_id":    self.tenant_id,
         }
 
     @classmethod
@@ -106,6 +109,7 @@ class CachedItem:
             ttl_category=data.get("ttl_category", "general"),
             access_count=data.get("access_count", 0),
             last_accessed=data.get("last_accessed", data["created_at"]),
+            tenant_id=data.get("tenant_id", "default"),
         )
 
 
@@ -114,13 +118,14 @@ class CachedItem:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class SemanticCacheManager:
-    def __init__(self):
+    def __init__(self, connect_redis: bool = True):
         self.redis_client: redis.Redis | None = None
         self.backend_type = "in_memory"
         self._memory_store: dict[str, CachedItem] = {}
         self._hits = 0
         self._misses = 0
-        self._init_backend()
+        if connect_redis:
+            self._init_backend()
 
     def _init_backend(self):
         try:
@@ -150,14 +155,18 @@ class SemanticCacheManager:
         prompt: str,
         query_vector: np.ndarray,
         threshold: float | None = None,
+        tenant_id: str | None = None,
     ) -> tuple[bool, CachedItem | None, float]:
         """
         Scan cached vectors and return the best cosine-similarity match.
+        When tenant_id is provided, restricts lookup to entries in that tenant namespace.
         Returns: (is_hit, matched_item, similarity_score)
         """
         m = _metrics()
         sim_threshold = threshold if threshold is not None else settings.SIMILARITY_THRESHOLD
         items = self._get_active_items()
+        if tenant_id is not None:
+            items = [item for item in items if item.tenant_id == tenant_id]
 
         best_score = -1.0
         best_match: CachedItem | None = None
@@ -184,6 +193,39 @@ class SemanticCacheManager:
         m.CACHE_MISSES_TOTAL.inc()
         return False, None, round(max(0.0, best_score), 4) if best_score != -1.0 else 0.0
 
+    def compare_against_cache(
+        self,
+        query_vector: np.ndarray,
+        threshold: float | None = None,
+        tenant_id: str | None = None,
+        top_k: int = 5,
+    ) -> list[dict[str, Any]]:
+        """
+        Read-only similarity comparison against active cache entries without mutating stats.
+        """
+        sim_threshold = threshold if threshold is not None else settings.SIMILARITY_THRESHOLD
+        items = self._get_active_items()
+        if tenant_id is not None:
+            items = [item for item in items if item.tenant_id == tenant_id]
+
+        now = time.time()
+        scored: list[dict[str, Any]] = []
+        for item in items:
+            score = round(
+                max(0.0, embedder_service.cosine_similarity(query_vector, item.vector)), 4
+            )
+            scored.append({
+                "entry_id": item.entry_id,
+                "prompt": item.prompt,
+                "similarity_score": score,
+                "would_hit": score >= sim_threshold,
+                "ttl_category": item.ttl_category,
+                "expires_in_seconds": max(0, int(item.ttl_seconds - (now - item.created_at))),
+            })
+
+        scored.sort(key=lambda x: x["similarity_score"], reverse=True)
+        return scored[:top_k]
+
     def store(
         self,
         prompt: str,
@@ -194,6 +236,7 @@ class SemanticCacheManager:
         tokens: int,
         ttl_seconds: int | None = None,
         ttl_category: str = "general",
+        tenant_id: str = "default",
     ) -> CachedItem:
         """
         Persist a new inference result.  Enforces CACHE_MAX_ENTRIES via LRU eviction.
@@ -217,6 +260,7 @@ class SemanticCacheManager:
             ttl_category=ttl_category,
             access_count=0,
             last_accessed=time.time(),
+            tenant_id=tenant_id,
         )
 
         # Evict LRU entries if at capacity before adding new one
@@ -234,13 +278,14 @@ class SemanticCacheManager:
         entries: list[dict[str, Any]],
         default_model: str = "nexus-mock-v1",
         default_provider: str = "mock",
+        tenant_id: str = "default",
     ) -> int:
         """
         Bulk-load (prompt, response) pairs into the cache without going through
         the LLM.  Used by the startup warmer and the POST /cache/warm endpoint.
 
         Each entry dict must have "prompt" and "response". Optional keys:
-          model, provider, ttl_seconds, ttl_category.
+          model, provider, ttl_seconds, ttl_category, tenant_id.
 
         Returns the count of entries actually stored (skips duplicates above threshold).
         """
@@ -255,8 +300,9 @@ class SemanticCacheManager:
 
         for entry, vec in zip(entries, vectors):
             prompt = entry["prompt"]
-            # Skip if a sufficiently similar entry already exists
-            is_hit, _, _ = self.find_similar(prompt, vec)
+            entry_tenant = entry.get("tenant_id", tenant_id)
+            # Skip if a sufficiently similar entry already exists for this tenant
+            is_hit, _, _ = self.find_similar(prompt, vec, tenant_id=entry_tenant)
             if is_hit:
                 continue
 
@@ -273,6 +319,7 @@ class SemanticCacheManager:
                 tokens=len(prompt.split()) + len(entry["response"].split()),
                 ttl_seconds=ttl,
                 ttl_category=category,
+                tenant_id=entry_tenant,
             )
             stored += 1
 
@@ -349,6 +396,9 @@ class SemanticCacheManager:
                 "id":               item.entry_id,
                 "prompt":           item.prompt,
                 "response_preview": item.response[:120] + ("..." if len(item.response) > 120 else ""),
+                "model":            item.model,
+                "provider":         item.provider,
+                "tenant_id":        item.tenant_id,
                 "created_at":       item.created_at,
                 "expires_in_seconds": max(0, int(item.ttl_seconds - (now - item.created_at))),
                 "ttl_category":     item.ttl_category,
@@ -371,6 +421,7 @@ class SemanticCacheManager:
             "misses":            misses,
             "hit_ratio":         ratio,
             "storage_backend":   self.backend_type,
+            "similarity_threshold": settings.SIMILARITY_THRESHOLD,
             "max_entries":       settings.CACHE_MAX_ENTRIES,
             "entries":           entries_info,
             "ttl_category_counts": category_counts,

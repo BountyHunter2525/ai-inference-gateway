@@ -42,6 +42,8 @@ async def infer(
     provider_label = (payload.provider or "mock").lower()
 
     try:
+        tenant_id = getattr(request.state, "tenant_id", "default") if hasattr(request, "state") else "default"
+
         # ── 1. Volatility check ───────────────────────────────────────────────
         is_volatile, _ = is_volatile_query(payload.prompt)
         if is_volatile:
@@ -56,6 +58,8 @@ async def infer(
             is_hit, cached_item, similarity = semantic_cache.find_similar(
                 prompt=payload.prompt,
                 query_vector=prompt_vector,
+                threshold=payload.similarity_threshold,
+                tenant_id=tenant_id,
             )
 
             if is_hit and cached_item:
@@ -70,7 +74,6 @@ async def infer(
                 ).observe(elapsed_s)
 
                 # Enterprise: record usage + per-tenant metric
-                tenant_id = getattr(request.state, "tenant_id", "default") if hasattr(request, "state") else "default"
                 try:
                     from app.services.key_store import key_store as _ks  # noqa: PLC0415
                     from app.services.metrics import ENTERPRISE_REQUESTS_BY_TENANT  # noqa: PLC0415
@@ -116,7 +119,6 @@ async def infer(
         INFERENCE_TOKENS_TOTAL.labels(provider=provider_used).inc(tokens)
 
         # Enterprise: record usage + per-tenant metric
-        tenant_id = getattr(request.state, "tenant_id", "default") if hasattr(request, "state") else "default"
         try:
             from app.services.key_store import key_store as _ks  # noqa: PLC0415
             from app.services.metrics import ENTERPRISE_REQUESTS_BY_TENANT  # noqa: PLC0415
@@ -154,6 +156,7 @@ async def infer(
                 tokens=tokens,
                 ttl_seconds=ttl_seconds,
                 ttl_category=ttl_category,
+                tenant_id=tenant_id,
             )
 
         return InferenceResponse(
