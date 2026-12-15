@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: nexusai-gateway
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r backend/requirements-render.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: DEFAULT_LLM_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: USE_IN_MEMORY_FALLBACK
+        value: "true"
+      - key: SIMILARITY_THRESHOLD
+        value: "0.92"
+      - key: API_KEYS
+        value: sk-nexus-dev-demo-key
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: CACHE_WARMING_ENABLED
+        value: "true"
