@@ -1,476 +1,594 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NexusAI — Intelligent Inference Gateway</title>
+  <title>NexusAI — Inference Gateway</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
-  <div class="background-glow glow-1"></div>
-  <div class="background-glow glow-2"></div>
-
-  <div class="app-container">
-    <!-- Header -->
-    <header class="header">
-      <div class="logo-group">
-        <div class="logo-icon">⚡</div>
-        <div>
-          <h1>Nexus<span class="gradient-text">AI</span></h1>
-          <p class="subtitle">Intelligent Inference Gateway & Semantic Cache</p>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+              <path d="M2 17l10 5 10-5"/>
+              <path d="M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">NexusAI</span>
+            <span class="brand-tag">Inference Gateway</span>
+          </div>
         </div>
-      </div>
-      <div class="header-status">
-        <div class="status-indicator online" id="statusDot"></div>
-        <span id="gatewayStatus">Connecting...</span>
+
+        <nav class="tab-nav" aria-label="Primary navigation">
+          <button class="tab-btn active" data-tab="playground">Playground</button>
+          <button class="tab-btn" data-tab="similarity">Similarity Lab</button>
+          <button class="tab-btn" data-tab="monitoring">Monitoring</button>
+          <button class="tab-btn" data-tab="admin">Admin</button>
+        </nav>
+
+        <div class="topbar-right">
+          <div class="status-pill" title="Gateway connection and active cache backend">
+            <span class="status-dot online" id="statusDot"></span>
+            <span id="gatewayStatus">Connecting…</span>
+          </div>
+          <button id="themeToggleBtn" class="icon-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme">
+            <svg id="themeIconSun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- Tab Navigation -->
-    <nav class="tab-nav">
-      <button class="tab-btn active" data-tab="playground">
-        <span class="tab-icon">🧪</span> Playground
-      </button>
-      <button class="tab-btn" data-tab="monitoring">
-        <span class="tab-icon">📊</span> Monitoring
-      </button>
-      <button class="tab-btn" data-tab="admin">
-        <span class="tab-icon">🔑</span> Admin
-      </button>
-    </nav>
+    <main class="main-wrap">
+      <!-- ═══════════════════════════════════════════════════
+           TAB 1 — INFERENCE PLAYGROUND
+      ═══════════════════════════════════════════════════ -->
+      <section id="tab-playground" class="tab-content active">
+        <div class="playground-grid">
+          <!-- Left: Composer & Response -->
+          <div class="col-main">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Prompt Runner</h2>
+                  <p class="muted">Dispatch queries through the semantic cache and provider router.</p>
+                </div>
+                <button type="button" id="toggleParamsBtn" class="btn btn-ghost btn-sm">
+                  Parameters
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </div>
 
-    <!-- ═══════════════════════════════════════════════════
-         TAB 1 — INFERENCE PLAYGROUND
-    ═══════════════════════════════════════════════════ -->
-    <div id="tab-playground" class="tab-content active">
-      <main class="main-grid">
-        <!-- Left Column: Controls & Prompt -->
-        <section class="card glass-card">
-          <h2>Inference Playground</h2>
-          <p class="section-desc">Test real-time semantic caching, similarity matching, and volatility routing.</p>
+              <!-- Compact Provider & Key Strip -->
+              <div class="field-row field-row-3">
+                <div class="field">
+                  <label for="providerSelect">Provider</label>
+                  <select id="providerSelect">
+                    <option value="mock" selected>Mock Engine (Local)</option>
+                    <option value="groq">Groq</option>
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="huggingface">Hugging Face</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="claude">Claude (Anthropic)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="modelInput">Model</label>
+                  <input type="text" id="modelInput" value="nexus-mock-v1" placeholder="Default model">
+                </div>
+                <div class="field">
+                  <label for="apiKey">API Key</label>
+                  <div class="input-with-btn">
+                    <input type="password" id="apiKey" value="sk-nexus-dev-demo-key" placeholder="sk-...">
+                    <button type="button" class="input-icon-btn" data-toggle-vis="apiKey" title="Show/hide API key" aria-label="Toggle API key visibility">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-          <div class="form-group">
-            <label for="apiKey">Gateway API Key</label>
-            <input type="password" id="apiKey" value="sk-nexus-dev-demo-key" placeholder="Enter API Key">
-          </div>
+              <!-- Collapsible Tuning Parameters -->
+              <div id="advancedParams" class="params-drawer hidden">
+                <div class="field-row field-row-3">
+                  <div class="field">
+                    <div class="label-split">
+                      <label for="thresholdSlider">Similarity Threshold</label>
+                      <span class="mono-val" id="thresholdValue">0.92</span>
+                    </div>
+                    <input type="range" id="thresholdSlider" min="0.50" max="0.99" step="0.01" value="0.92">
+                  </div>
+                  <div class="field">
+                    <label for="customTtlInput">Custom TTL (seconds)</label>
+                    <input type="number" id="customTtlInput" min="1" placeholder="Auto (adaptive)">
+                  </div>
+                  <div class="field field-center">
+                    <label class="check-label">
+                      <input type="checkbox" id="bypassCache">
+                      <span>Bypass semantic cache</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
 
-          <div class="form-row">
-            <div class="form-group flex-1">
-              <label for="providerSelect">Provider</label>
-              <select id="providerSelect">
-                <option value="groq" selected>Groq (Free, Fast - GPT-OSS 20B)</option>
-                <option value="openrouter">OpenRouter (Free Tier - Llama 3.1)</option>
-                <option value="huggingface">Hugging Face API</option>
-                <option value="openai">OpenAI / GPT</option>
-                <option value="mock">Mock Engine (Local Demo)</option>
-              </select>
-            </div>
-            <div class="form-group flex-1">
-              <label for="modelInput">Model</label>
-              <input type="text" id="modelInput" placeholder="Default model" value="openai/gpt-oss-20b">
-            </div>
-          </div>
+              <!-- Prompt Box -->
+              <div class="field">
+                <div class="label-split">
+                  <label for="promptInput">Prompt</label>
+                  <div class="sample-pills">
+                    <button type="button" class="pill-btn" data-prompt="What is the capital of France?">Capital of France</button>
+                    <button type="button" class="pill-btn" data-prompt="What is France's capital city?">Semantic paraphrase</button>
+                    <button type="button" class="pill-btn" data-prompt="Write Python code to analyze text word frequency">Python snippet</button>
+                    <button type="button" class="pill-btn" data-prompt="What is the weather today in Tokyo?">Live weather (bypass)</button>
+                  </div>
+                </div>
+                <textarea id="promptInput" rows="4" placeholder="Ask a question or paste a prompt… (Ctrl+Enter to run)"></textarea>
+              </div>
 
-          <div class="form-group">
-            <div class="label-row">
-              <label for="promptInput">Prompt</label>
-              <span class="sample-label">Try Examples:</span>
-            </div>
-            <div class="quick-samples">
-              <button type="button" class="sample-btn" data-prompt="What is the capital of France?">Capital of France</button>
-              <button type="button" class="sample-btn" data-prompt="What is France's capital city?">France's capital (Semantic Match)</button>
-              <button type="button" class="sample-btn" data-prompt="What is the weather today in Tokyo?">Weather today (Volatile)</button>
-            </div>
-            <textarea id="promptInput" rows="4" placeholder="Enter your prompt here..."></textarea>
-          </div>
-
-          <div class="checkbox-group">
-            <label class="toggle-container">
-              <input type="checkbox" id="bypassCache">
-              <span class="toggle-slider"></span>
-              <span class="toggle-label">Bypass Semantic Cache (Force fresh LLM run)</span>
-            </label>
-          </div>
-
-          <button id="sendBtn" class="btn btn-primary">
-            <span class="btn-text">Execute Inference</span>
-            <div class="spinner hidden" id="spinner"></div>
-          </button>
-
-          <!-- Response Area -->
-          <div id="resultContainer" class="result-box hidden">
-            <div class="result-header">
-              <div class="badge" id="cacheBadge">CACHE STATUS</div>
-              <div class="metrics-tags" id="metricsTags">
-                <span class="tag latency" id="latencyTag">-- ms</span>
-                <span class="tag tokens" id="tokensTag">-- tokens</span>
-                <span class="tag similarity hidden" id="similarityTag">Sim: --%</span>
+              <div class="composer-footer">
+                <span class="shortcut-hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run</span>
+                <button id="sendBtn" class="btn btn-primary" type="button">
+                  <span class="btn-text">Run Inference</span>
+                  <div class="spinner hidden" id="spinner"></div>
+                </button>
               </div>
             </div>
-            <div class="result-body">
-              <pre id="responseText"></pre>
-            </div>
-          </div>
-        </section>
 
-        <!-- Right Column: Live Cache Telemetry -->
-        <section class="card glass-card">
-          <div class="header-with-action">
-            <h2>Semantic Cache Telemetry</h2>
-            <button id="flushCacheBtn" class="btn btn-sm btn-danger">Flush Cache</button>
-          </div>
-          <p class="section-desc">Monitors stored query embeddings, hit ratios, and storage tier.</p>
-
-          <!-- Stats Bar -->
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-value" id="hitRatio">0%</div>
-              <div class="stat-label">Cache Hit Ratio</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-value" id="totalCached">0</div>
-              <div class="stat-label">Cached Queries</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-value" id="storageBackend">--</div>
-              <div class="stat-label">Storage Backend</div>
+            <!-- Response Panel -->
+            <div id="resultContainer" class="panel response-panel hidden">
+              <div class="response-header">
+                <div class="response-badges">
+                  <span class="status-badge" id="cacheBadge">CACHE MISS</span>
+                  <span class="meta-chip" id="providerModelTag">mock / nexus-mock-v1</span>
+                </div>
+                <div class="response-metrics">
+                  <span class="mono-metric" id="latencyTag">— ms</span>
+                  <span class="mono-metric" id="tokensTag">— tok</span>
+                  <span class="mono-metric hidden" id="similarityTag">—% match</span>
+                  <button type="button" id="copyResponseBtn" class="icon-btn btn-xs" title="Copy response" aria-label="Copy response">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="response-body" id="responseText"></div>
             </div>
           </div>
 
-          <!-- Active Cached Entries List -->
-          <div class="cache-list-container">
-            <h3>Active Cached Memory Entries</h3>
-            <div id="cacheEntriesList" class="cache-entries-list">
-              <div class="empty-state">No queries cached yet. Run your first inference!</div>
+          <!-- Right: Semantic Cache Inspector -->
+          <aside class="col-side">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Semantic Cache</h2>
+                  <p class="muted">Active vectors, hit rate, and live TTL entries.</p>
+                </div>
+                <div class="inline-confirm-wrap">
+                  <button id="flushCacheBtn" class="btn btn-ghost btn-sm text-danger" type="button">Flush</button>
+                  <div id="flushConfirmGroup" class="confirm-inline hidden">
+                    <button id="flushConfirmYes" class="btn btn-danger btn-xs" type="button">Confirm</button>
+                    <button id="flushConfirmNo" class="btn btn-ghost btn-xs" type="button">Cancel</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="kpi-strip">
+                <div class="kpi-box">
+                  <div class="kpi-val" id="hitRatio">0%</div>
+                  <div class="kpi-lbl">Hit Ratio</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-val" id="totalCached">0</div>
+                  <div class="kpi-lbl">Entries</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-val" id="storageBackend">—</div>
+                  <div class="kpi-lbl">Store</div>
+                </div>
+              </div>
+
+              <div class="cache-search-row">
+                <input type="text" id="cacheSearchInput" placeholder="Filter cached prompts…">
+              </div>
+
+              <div id="cacheEntriesList" class="cache-list">
+                <div class="empty-state">No cached entries yet. Run a query to populate the vector store.</div>
+              </div>
+
+              <div class="pipeline-note">
+                <div class="pipeline-title">Routing Rules</div>
+                <p>Queries with cosine similarity ≥ threshold serve instantly from cache. Temporal prompts (weather, prices, live scores) bypass cache automatically; stored items expire by adaptive TTL.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════
+           TAB 2 — SIMILARITY LAB
+      ═══════════════════════════════════════════════════ -->
+      <section id="tab-similarity" class="tab-content">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Semantic Similarity Lab</h2>
+              <p class="muted">Inspect vector similarity, volatility classification, and adaptive TTL without calling an LLM.</p>
+            </div>
+            <span class="meta-chip" id="simLabEmbedderTag">Embedder: —</span>
+          </div>
+
+          <div class="field-row field-row-2">
+            <div class="field">
+              <label for="simQueryInput">Query Prompt</label>
+              <textarea id="simQueryInput" rows="3" placeholder="e.g., What is France's capital city?">What is France's capital city?</textarea>
+            </div>
+            <div class="field">
+              <label for="simRefInput">Compare Against Reference Prompt (optional)</label>
+              <textarea id="simRefInput" rows="3" placeholder="e.g., What is the capital of France?">What is the capital of France?</textarea>
             </div>
           </div>
 
-          <!-- Concept Callout -->
-          <div class="concept-callout">
-            <h4>💡 How NexusAI Resolves Staleness</h4>
-            <ul>
-              <li><strong>Semantic Cosine Threshold:</strong> Matches queries with similarity &ge; 92% to return previous answers instantly (~5ms).</li>
-              <li><strong>Query Volatility Detection:</strong> Dynamic queries (weather, live prices) automatically bypass cache.</li>
-              <li><strong>Time-To-Live (TTL):</strong> Stale entries expire automatically.</li>
-            </ul>
+          <div class="sim-controls-row">
+            <div class="field sim-slider-field">
+              <div class="label-split">
+                <label for="simLabThreshold">Evaluation Threshold</label>
+                <span class="mono-val" id="simLabThresholdVal">0.92</span>
+              </div>
+              <input type="range" id="simLabThreshold" min="0.50" max="0.99" step="0.01" value="0.92">
+            </div>
+            <button id="runCompareBtn" class="btn btn-primary" type="button">Analyze Similarity</button>
           </div>
-        </section>
-      </main>
-    </div>
+        </div>
 
-    <!-- ═══════════════════════════════════════════════════
-         TAB 2 — MONITORING DASHBOARD
-    ═══════════════════════════════════════════════════ -->
-    <div id="tab-monitoring" class="tab-content">
-      <div class="monitoring-header">
-        <div>
-          <h2 class="monitoring-title">Observability Dashboard</h2>
-          <p class="section-desc">Live Prometheus metrics — auto-refreshes every 6 s.</p>
-        </div>
-        <div class="monitoring-controls">
-          <span class="refresh-badge" id="lastRefreshLabel">Last refresh: —</span>
-          <button id="refreshMetricsBtn" class="btn btn-sm btn-outline">↻ Refresh</button>
-        </div>
-      </div>
+        <div id="simLabResults" class="sim-results hidden">
+          <div class="mon-grid mon-grid-3">
+            <div class="panel stat-panel">
+              <div class="stat-kicker">Volatility Check</div>
+              <div class="stat-main" id="simVolatileStatus">—</div>
+              <div class="stat-sub" id="simVolatileReason">—</div>
+            </div>
+            <div class="panel stat-panel">
+              <div class="stat-kicker">Adaptive TTL Tier</div>
+              <div class="stat-main" id="simTtlCategory">—</div>
+              <div class="stat-sub" id="simTtlSeconds">—</div>
+            </div>
+            <div class="panel stat-panel">
+              <div class="stat-kicker">Direct Prompt Match</div>
+              <div class="stat-main" id="simDirectScore">—</div>
+              <div class="stat-sub" id="simDirectVerdict">Enter a reference prompt to compare</div>
+            </div>
+          </div>
 
-      <!-- ── Row 1: Embedder status + top-level KPIs ── -->
-      <div class="mon-section-label">Embedder &amp; Model</div>
-      <div class="mon-grid mon-grid-2">
-        <div class="mon-card">
-          <div class="mon-card-title">Embedding Backend</div>
-          <div class="mon-kpi-row">
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="embedBackend">—</div>
-              <div class="mon-kpi-label">Active Backend</div>
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h3>Closest Matches in Active Cache</h3>
+                <p class="muted">Top 5 stored entries ranked by cosine similarity.</p>
+              </div>
             </div>
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="embedTotal">—</div>
-              <div class="mon-kpi-label">Total Encodes</div>
-            </div>
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="embedP50">—</div>
-              <div class="mon-kpi-label">Latency p50</div>
+            <div id="simMatchesList" class="sim-matches-list">
+              <div class="empty-state">No cached entries to compare against.</div>
             </div>
           </div>
         </div>
-        <div class="mon-card">
-          <div class="mon-card-title">Gateway Health</div>
-          <div class="mon-kpi-row">
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="monStorageBackend">—</div>
-              <div class="mon-kpi-label">Cache Backend</div>
-            </div>
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="monTotalRequests">—</div>
-              <div class="mon-kpi-label">Total Requests</div>
-            </div>
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="monErrorRate">—</div>
-              <div class="mon-kpi-label">Error Count</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <!-- ── Row 2: Inference throughput ── -->
-      <div class="mon-section-label">Inference Throughput</div>
-      <div class="mon-grid mon-grid-4">
-        <div class="mon-card mon-card-accent-green">
-          <div class="mon-card-title">Cache Hits</div>
-          <div class="mon-big-value" id="monHits">—</div>
-          <div class="mon-sub" id="monHitPct">—% of requests</div>
+      <!-- ═══════════════════════════════════════════════════
+           TAB 3 — MONITORING DASHBOARD
+      ═══════════════════════════════════════════════════ -->
+      <section id="tab-monitoring" class="tab-content">
+        <div class="page-head">
+          <div>
+            <h2>Observability</h2>
+            <p class="muted">Live Prometheus telemetry and cache health metrics.</p>
+          </div>
+          <div class="page-actions">
+            <span class="meta-chip" id="lastRefreshLabel">Last refresh: —</span>
+            <button id="refreshMetricsBtn" class="btn btn-outline btn-sm" type="button">Refresh</button>
+          </div>
         </div>
-        <div class="mon-card mon-card-accent-indigo">
-          <div class="mon-card-title">Cache Misses</div>
-          <div class="mon-big-value" id="monMisses">—</div>
-          <div class="mon-sub" id="monMissPct">—% of requests</div>
-        </div>
-        <div class="mon-card mon-card-accent-amber">
-          <div class="mon-card-title">Volatile Bypasses</div>
-          <div class="mon-big-value" id="monVolatile">—</div>
-          <div class="mon-sub">real-time queries</div>
-        </div>
-        <div class="mon-card mon-card-accent-purple">
-          <div class="mon-card-title">Tokens Used</div>
-          <div class="mon-big-value" id="monTokens">—</div>
-          <div class="mon-sub">cumulative</div>
-        </div>
-      </div>
 
-      <!-- ── Row 3: Latency percentiles ── -->
-      <div class="mon-section-label">Latency Percentiles</div>
-      <div class="mon-grid mon-grid-3">
-        <div class="mon-card">
-          <div class="mon-card-title">Inference (Cache Hit)</div>
-          <div class="mon-latency-bars" id="latencyHitBars">
-            <div class="lat-row"><span class="lat-label">p50</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-green" id="latHitP50Bar"></div></div><span class="lat-val" id="latHitP50">—</span></div>
-            <div class="lat-row"><span class="lat-label">p90</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-green" id="latHitP90Bar"></div></div><span class="lat-val" id="latHitP90">—</span></div>
-            <div class="lat-row"><span class="lat-label">p99</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-green" id="latHitP99Bar"></div></div><span class="lat-val" id="latHitP99">—</span></div>
+        <div class="section-label">Embedder &amp; Gateway</div>
+        <div class="mon-grid mon-grid-2">
+          <div class="panel">
+            <div class="stat-kicker">Embedding Engine</div>
+            <div class="kpi-strip kpi-strip-flat">
+              <div class="kpi-box"><div class="kpi-val" id="embedBackend">—</div><div class="kpi-lbl">Backend</div></div>
+              <div class="kpi-box"><div class="kpi-val" id="embedTotal">—</div><div class="kpi-lbl">Encodes</div></div>
+              <div class="kpi-box"><div class="kpi-val" id="embedP50">—</div><div class="kpi-lbl">Latency p50</div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="stat-kicker">Gateway Summary</div>
+            <div class="kpi-strip kpi-strip-flat">
+              <div class="kpi-box"><div class="kpi-val" id="monStorageBackend">—</div><div class="kpi-lbl">Storage</div></div>
+              <div class="kpi-box"><div class="kpi-val" id="monTotalRequests">—</div><div class="kpi-lbl">Requests</div></div>
+              <div class="kpi-box"><div class="kpi-val" id="monErrorRate">—</div><div class="kpi-lbl">Errors</div></div>
+            </div>
           </div>
         </div>
-        <div class="mon-card">
-          <div class="mon-card-title">Inference (Cache Miss)</div>
-          <div class="mon-latency-bars" id="latencyMissBars">
-            <div class="lat-row"><span class="lat-label">p50</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-indigo" id="latMissP50Bar"></div></div><span class="lat-val" id="latMissP50">—</span></div>
-            <div class="lat-row"><span class="lat-label">p90</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-indigo" id="latMissP90Bar"></div></div><span class="lat-val" id="latMissP90">—</span></div>
-            <div class="lat-row"><span class="lat-label">p99</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-indigo" id="latMissP99Bar"></div></div><span class="lat-val" id="latMissP99">—</span></div>
-          </div>
-        </div>
-        <div class="mon-card">
-          <div class="mon-card-title">Embed Latency</div>
-          <div class="mon-latency-bars">
-            <div class="lat-row"><span class="lat-label">p50</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-purple" id="latEmbedP50Bar"></div></div><span class="lat-val" id="latEmbedP50">—</span></div>
-            <div class="lat-row"><span class="lat-label">p90</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-purple" id="latEmbedP90Bar"></div></div><span class="lat-val" id="latEmbedP90">—</span></div>
-            <div class="lat-row"><span class="lat-label">p99</span><div class="lat-bar-wrap"><div class="lat-bar lat-bar-purple" id="latEmbedP99Bar"></div></div><span class="lat-val" id="latEmbedP99">—</span></div>
-          </div>
-        </div>
-      </div>
 
-      <!-- ── Row 4: Advanced Cache Management (Option 3) ── -->
-      <div class="mon-section-label">Advanced Cache Management</div>
-      <div class="mon-grid mon-grid-4">
-        <div class="mon-card mon-card-accent-cyan">
-          <div class="mon-card-title">Evictions (LRU)</div>
-          <div class="mon-big-value" id="monEvictions">—</div>
-          <div class="mon-sub">entries removed</div>
+        <div class="section-label">Throughput</div>
+        <div class="mon-grid mon-grid-4">
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Cache Hits</div>
+            <div class="stat-main text-hit" id="monHits">—</div>
+            <div class="stat-sub" id="monHitPct">—% of requests</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Cache Misses</div>
+            <div class="stat-main" id="monMisses">—</div>
+            <div class="stat-sub" id="monMissPct">—% of requests</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Volatile Bypasses</div>
+            <div class="stat-main text-warn" id="monVolatile">—</div>
+            <div class="stat-sub">real-time queries</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Tokens Processed</div>
+            <div class="stat-main" id="monTokens">—</div>
+            <div class="stat-sub">cumulative</div>
+          </div>
         </div>
-        <div class="mon-card mon-card-accent-green">
-          <div class="mon-card-title">Warm-up Entries</div>
-          <div class="mon-big-value" id="monWarmupEntries">—</div>
-          <div class="mon-sub" id="monWarmupRuns">— runs total</div>
+
+        <div class="section-label">Latency Percentiles</div>
+        <div class="mon-grid mon-grid-3">
+          <div class="panel">
+            <div class="stat-kicker">Cache Hit</div>
+            <div class="latency-bars">
+              <div class="lat-row"><span class="lat-lbl">p50</span><div class="lat-track"><div class="lat-fill fill-hit" id="latHitP50Bar"></div></div><span class="lat-val" id="latHitP50">—</span></div>
+              <div class="lat-row"><span class="lat-lbl">p90</span><div class="lat-track"><div class="lat-fill fill-hit" id="latHitP90Bar"></div></div><span class="lat-val" id="latHitP90">—</span></div>
+              <div class="lat-row"><span class="lat-lbl">p99</span><div class="lat-track"><div class="lat-fill fill-hit" id="latHitP99Bar"></div></div><span class="lat-val" id="latHitP99">—</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="stat-kicker">Cache Miss</div>
+            <div class="latency-bars">
+              <div class="lat-row"><span class="lat-lbl">p50</span><div class="lat-track"><div class="lat-fill fill-miss" id="latMissP50Bar"></div></div><span class="lat-val" id="latMissP50">—</span></div>
+              <div class="lat-row"><span class="lat-lbl">p90</span><div class="lat-track"><div class="lat-fill fill-miss" id="latMissP90Bar"></div></div><span class="lat-val" id="latMissP90">—</span></div>
+              <div class="lat-row"><span class="lat-lbl">p99</span><div class="lat-track"><div class="lat-fill fill-miss" id="latMissP99Bar"></div></div><span class="lat-val" id="latMissP99">—</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="stat-kicker">Embedding</div>
+            <div class="latency-bars">
+              <div class="lat-row"><span class="lat-lbl">p50</span><div class="lat-track"><div class="lat-fill fill-neutral" id="latEmbedP50Bar"></div></div><span class="lat-val" id="latEmbedP50">—</span></div>
+              <div class="lat-row"><span class="lat-lbl">p90</span><div class="lat-track"><div class="lat-fill fill-neutral" id="latEmbedP90Bar"></div></div><span class="lat-val" id="latEmbedP90">—</span></div>
+              <div class="lat-row"><span class="lat-lbl">p99</span><div class="lat-track"><div class="lat-fill fill-neutral" id="latEmbedP99Bar"></div></div><span class="lat-val" id="latEmbedP99">—</span></div>
+            </div>
+          </div>
         </div>
-        <div class="mon-card mon-card-accent-indigo">
-          <div class="mon-card-title">Cache Capacity</div>
-          <div class="mon-big-value" id="monCapacityPct">—</div>
-          <div class="mon-sub" id="monCapacitySub">of 500 max entries</div>
-        </div>
-        <div class="mon-card mon-card-accent-amber">
-          <div class="mon-card-title">Warm Cache</div>
-          <div style="margin-top:10px">
-            <button id="warmCacheBtn" class="btn btn-sm btn-warm">⚡ Run Warm-up</button>
+
+        <div class="section-label">Cache Lifecycle &amp; Capacity</div>
+        <div class="mon-grid mon-grid-4">
+          <div class="panel stat-panel">
+            <div class="stat-kicker">LRU Evictions</div>
+            <div class="stat-main" id="monEvictions">—</div>
+            <div class="stat-sub">entries evicted</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Warm-up Entries</div>
+            <div class="stat-main" id="monWarmupEntries">—</div>
+            <div class="stat-sub" id="monWarmupRuns">— runs</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Capacity Used</div>
+            <div class="stat-main" id="monCapacityPct">—</div>
+            <div class="stat-sub" id="monCapacitySub">of 500 max</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Seed Warm-up</div>
+            <button id="warmCacheBtn" class="btn btn-outline btn-sm full-width" type="button" style="margin-top:8px">Run Warm-up</button>
             <div class="warm-status" id="warmStatus"></div>
           </div>
         </div>
-      </div>
 
-      <!-- ── Row 5: TTL category breakdown + top-accessed entries ── -->
-      <div class="mon-grid mon-grid-2">
-        <div class="mon-card">
-          <div class="mon-card-title">Adaptive TTL Categories</div>
-          <p class="mon-card-desc">Distribution of entries by stability tier</p>
-          <div class="ttl-breakdown" id="ttlBreakdown">
-            <div class="empty-state">No entries cached yet.</div>
+        <div class="mon-grid mon-grid-2">
+          <div class="panel">
+            <div class="stat-kicker">Adaptive TTL Distribution</div>
+            <p class="muted small-desc">Breakdown of active cached items by stability tier.</p>
+            <div id="ttlBreakdown" class="ttl-breakdown">
+              <div class="empty-state">No entries cached yet.</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="stat-kicker">Most Accessed Entries</div>
+            <p class="muted small-desc">Top cached prompts ranked by hit count.</p>
+            <div id="topEntriesList" class="top-entries-list">
+              <div class="empty-state">No entries cached yet.</div>
+            </div>
           </div>
         </div>
-        <div class="mon-card">
-          <div class="mon-card-title">Top Accessed Entries</div>
-          <p class="mon-card-desc">Most-served cache entries ranked by hit count</p>
-          <div class="top-entries-list" id="topEntriesList">
-            <div class="empty-state">No entries cached yet.</div>
-          </div>
-        </div>
-      </div>
 
-      <!-- ── Row 6: Cache similarity + rate limit ── -->
-      <div class="mon-grid mon-grid-2" style="margin-top:0">
-        <div class="mon-card">
-          <div class="mon-card-title">Similarity Score Distribution</div>
-          <p class="mon-card-desc">Cosine similarity of all cache lookups (hit + miss)</p>
-          <div class="sim-histogram" id="simHistogram">
-            <div class="empty-state">No data yet.</div>
-          </div>
-        </div>
-        <div class="mon-card">
-          <div class="mon-card-title">Rate Limiter</div>
-          <div class="mon-kpi-row" style="margin-top:16px">
-            <div class="mon-kpi">
-              <div class="mon-kpi-value color-green" id="rateLimitAllowed">—</div>
-              <div class="mon-kpi-label">Allowed</div>
-            </div>
-            <div class="mon-kpi">
-              <div class="mon-kpi-value color-red" id="rateLimitRejected">—</div>
-              <div class="mon-kpi-label">Rejected</div>
-            </div>
-            <div class="mon-kpi">
-              <div class="mon-kpi-value" id="rateLimitPct">—</div>
-              <div class="mon-kpi-label">Pass Rate</div>
+        <div class="mon-grid mon-grid-2">
+          <div class="panel">
+            <div class="stat-kicker">Similarity Score Histogram</div>
+            <p class="muted small-desc">Cosine similarity across cache lookups.</p>
+            <div class="sim-histogram" id="simHistogram">
+              <div class="empty-state">No lookup data yet.</div>
             </div>
           </div>
-          <div class="rate-limit-bar-wrap" style="margin-top:20px">
-            <div class="rate-limit-track">
+          <div class="panel">
+            <div class="stat-kicker">Rate Limiter</div>
+            <div class="kpi-strip kpi-strip-flat" style="margin-top:12px">
+              <div class="kpi-box"><div class="kpi-val text-hit" id="rateLimitAllowed">—</div><div class="kpi-lbl">Allowed</div></div>
+              <div class="kpi-box"><div class="kpi-val text-danger" id="rateLimitRejected">—</div><div class="kpi-lbl">Rejected</div></div>
+              <div class="kpi-box"><div class="kpi-val" id="rateLimitPct">—</div><div class="kpi-lbl">Pass Rate</div></div>
+            </div>
+            <div class="rate-limit-track" style="margin-top:14px">
               <div class="rate-limit-fill" id="rateLimitFill" style="width:0%"></div>
             </div>
             <div class="rate-limit-legend">
-              <span class="color-green">■ Allowed</span>
-              <span class="color-red">■ Rejected</span>
+              <span>Active cache gauge: <strong id="cacheEntriesGauge">—</strong> entries</span>
             </div>
           </div>
-          <!-- Cache entries gauge -->
-          <div class="mon-card-title" style="margin-top:24px">Active Cache Entries</div>
-          <div class="cache-gauge-wrap">
-            <div class="cache-gauge-value" id="cacheEntriesGauge">—</div>
-            <div class="cache-gauge-label">entries in memory</div>
+        </div>
+
+        <div class="section-label">
+          <span>Raw Prometheus Exposition</span>
+          <a href="/api/v1/metrics" target="_blank" class="link-subtle">Open /api/v1/metrics ↗</a>
+        </div>
+        <div class="panel">
+          <div class="raw-metrics-toolbar">
+            <input type="text" id="metricsFilter" placeholder="Filter metrics (e.g. nexusai_cache)…">
+          </div>
+          <pre id="rawMetrics" class="raw-metrics-pre">Loading…</pre>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════
+           TAB 4 — ADMIN PANEL
+      ═══════════════════════════════════════════════════ -->
+      <section id="tab-admin" class="tab-content">
+        <div class="page-head">
+          <div>
+            <h2>Access &amp; Quotas</h2>
+            <p class="muted">Manage tenant API keys, daily quotas, and gateway audit logs.</p>
+          </div>
+          <div class="page-actions">
+            <button id="refreshAdminBtn" class="btn btn-outline btn-sm" type="button">Refresh</button>
           </div>
         </div>
-      </div>
 
-      <!-- ── Row 7: Raw Prometheus scrape ── -->
-      <div class="mon-section-label">Raw Prometheus Output
-        <a href="/api/v1/metrics" target="_blank" class="raw-link">open /api/v1/metrics ↗</a>
-      </div>
-      <div class="mon-card">
-        <div class="raw-metrics-toolbar">
-          <input type="text" id="metricsFilter" placeholder="Filter metrics (e.g. nexusai_cache)…" class="metrics-filter-input">
+        <div class="mon-grid mon-grid-4">
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Active Keys</div>
+            <div class="stat-main" id="adminTotalKeys">—</div>
+            <div class="stat-sub">registered keys</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Tenants</div>
+            <div class="stat-main" id="adminTotalTenants">—</div>
+            <div class="stat-sub">isolated namespaces</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Audit Events (24h)</div>
+            <div class="stat-main" id="adminAuditEvents">—</div>
+            <div class="stat-sub">logged actions</div>
+          </div>
+          <div class="panel stat-panel">
+            <div class="stat-kicker">Admin Credential</div>
+            <div class="input-with-btn" style="margin-top:8px">
+              <input type="password" id="adminApiKey" value="sk-nexus-admin-master-key" placeholder="Admin API Key">
+              <button type="button" class="input-icon-btn" data-toggle-vis="adminApiKey" title="Show/hide admin key" aria-label="Toggle admin key visibility">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
-        <pre id="rawMetrics" class="raw-metrics-pre">Loading…</pre>
-      </div>
 
-    </div><!-- end tab-monitoring -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Create API Key</h3>
+              <p class="muted">Keys inherit tenant cache isolation and daily request/token caps.</p>
+            </div>
+          </div>
 
-    <!-- ═══════════════════════════════════════════════════
-         TAB 3 — ADMIN PANEL
-    ═══════════════════════════════════════════════════ -->
-    <div id="tab-admin" class="tab-content">
-      <div class="monitoring-header">
+          <div class="admin-form-grid">
+            <div class="field">
+              <label for="newKeyName">Key Name</label>
+              <input type="text" id="newKeyName" placeholder="e.g., Production Web">
+            </div>
+            <div class="field">
+              <label for="newKeyRole">Role</label>
+              <select id="newKeyRole">
+                <option value="user" selected>user</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="newKeyTenant">Tenant ID</label>
+              <input type="text" id="newKeyTenant" placeholder="e.g., acme-corp">
+            </div>
+            <div class="field">
+              <label for="newKeyQuotaReq">Daily Request Limit</label>
+              <input type="number" id="newKeyQuotaReq" placeholder="1000" min="0">
+            </div>
+            <div class="field">
+              <label for="newKeyQuotaToken">Daily Token Limit</label>
+              <input type="number" id="newKeyQuotaToken" placeholder="100000" min="0">
+            </div>
+            <div class="field">
+              <label for="newKeyDesc">Description</label>
+              <input type="text" id="newKeyDesc" placeholder="Optional note">
+            </div>
+          </div>
+          <div class="composer-footer" style="margin-top:8px">
+            <span class="muted small-desc">Full key is displayed once upon creation.</span>
+            <button id="createKeyBtn" class="btn btn-primary" type="button">Create API Key</button>
+          </div>
+          <div id="createKeyResult" class="admin-result-box hidden"></div>
+        </div>
+
+        <div class="section-label">Active Keys</div>
+        <div class="panel">
+          <div id="adminKeysList" class="admin-keys-list">
+            <div class="empty-state">Enter your admin credential and click Refresh to load keys.</div>
+          </div>
+        </div>
+
+        <div class="section-label">
+          <span>Audit Log</span>
+          <button id="clearAuditBtn" class="btn btn-ghost btn-xs text-danger" type="button">Clear Log</button>
+        </div>
+        <div class="panel">
+          <div class="admin-audit-filters">
+            <input type="text" id="auditFilterTenant" placeholder="Filter by tenant…">
+            <input type="text" id="auditFilterEvent" placeholder="Filter by event (e.g. inference, key_created)…">
+            <button id="applyAuditFilters" class="btn btn-outline btn-sm" type="button">Filter</button>
+          </div>
+          <div id="adminAuditList" class="admin-audit-list">
+            <div class="empty-state">No audit entries loaded.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Cache Entry Inspector Drawer / Modal -->
+  <div id="inspectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="inspectModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
         <div>
-          <h2 class="monitoring-title">API Key Management & Audit Log</h2>
-          <p class="section-desc">Enterprise admin panel — create, monitor, and revoke API keys. Review audit trail.</p>
+          <h3 id="inspectModalTitle">Cached Entry</h3>
+          <span class="mono-metric" id="inspectEntryId">—</span>
         </div>
-        <div class="monitoring-controls">
-          <button id="refreshAdminBtn" class="btn btn-sm btn-outline">↻ Refresh</button>
-        </div>
+        <button id="closeInspectBtn" class="icon-btn" type="button" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
+      <div class="modal-meta-grid" id="inspectMetaGrid"></div>
+      <div class="modal-section">
+        <div class="stat-kicker">Prompt</div>
+        <div class="modal-box" id="inspectPrompt"></div>
+      </div>
+      <div class="modal-section">
+        <div class="stat-kicker">Cached Response</div>
+        <div class="modal-box modal-box-scroll" id="inspectResponse"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="inspectEvictBtn" class="btn btn-danger btn-sm" type="button">Evict from Cache</button>
+        <button id="inspectReuseBtn" class="btn btn-outline btn-sm" type="button">Load Prompt in Playground</button>
+      </div>
+    </div>
+  </div>
 
-      <!-- ── Row 1: Dashboard Stats ── -->
-      <div class="mon-section-label">Dashboard Overview</div>
-      <div class="mon-grid mon-grid-4">
-        <div class="mon-card mon-card-accent-cyan">
-          <div class="mon-card-title">Active Keys</div>
-          <div class="mon-big-value" id="adminTotalKeys">—</div>
-          <div class="mon-sub">API keys in system</div>
-        </div>
-        <div class="mon-card mon-card-accent-green">
-          <div class="mon-card-title">Tenants</div>
-          <div class="mon-big-value" id="adminTotalTenants">—</div>
-          <div class="mon-sub">unique tenants</div>
-        </div>
-        <div class="mon-card mon-card-accent-purple">
-          <div class="mon-card-title">Audit Events</div>
-          <div class="mon-big-value" id="adminAuditEvents">—</div>
-          <div class="mon-sub">events today</div>
-        </div>
-        <div class="mon-card mon-card-accent-amber">
-          <div class="mon-card-title">Admin Key</div>
-          <div style="margin-top:10px">
-            <input type="password" id="adminApiKey" placeholder="Enter admin API key" style="font-size:12px;padding:8px">
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Row 2: Create New Key Form ── -->
-      <div class="mon-section-label">Create New API Key</div>
-      <div class="admin-create-section">
-        <div class="admin-form-grid">
-          <div class="form-group">
-            <label for="newKeyName">Key Name *</label>
-            <input type="text" id="newKeyName" placeholder="e.g., Production App">
-          </div>
-          <div class="form-group">
-            <label for="newKeyRole">Role *</label>
-            <select id="newKeyRole">
-              <option value="user" selected>user</option>
-              <option value="admin">admin</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="newKeyTenant">Tenant ID</label>
-            <input type="text" id="newKeyTenant" placeholder="e.g., acme-corp">
-          </div>
-          <div class="form-group">
-            <label for="newKeyQuotaReq">Request Quota (daily)</label>
-            <input type="number" id="newKeyQuotaReq" placeholder="1000" min="0">
-          </div>
-          <div class="form-group">
-            <label for="newKeyQuotaToken">Token Quota (daily)</label>
-            <input type="number" id="newKeyQuotaToken" placeholder="100000" min="0">
-          </div>
-          <div class="form-group">
-            <label for="newKeyDesc">Description</label>
-            <input type="text" id="newKeyDesc" placeholder="Optional description">
-          </div>
-        </div>
-        <button id="createKeyBtn" class="btn btn-primary">🔑 Create API Key</button>
-        <div id="createKeyResult" class="admin-result-box hidden"></div>
-      </div>
-
-      <!-- ── Row 3: Active API Keys List ── -->
-      <div class="mon-section-label">Active API Keys</div>
-      <div class="admin-keys-container">
-        <div id="adminKeysList" class="admin-keys-list">
-          <div class="empty-state">No keys loaded. Enter admin key and click Refresh.</div>
-        </div>
-      </div>
-
-      <!-- ── Row 4: Audit Log ── -->
-      <div class="mon-section-label">Audit Log
-        <button id="clearAuditBtn" class="btn btn-sm btn-danger" style="margin-left:auto">Clear Audit Log</button>
-      </div>
-      <div class="admin-audit-container">
-        <div class="admin-audit-filters">
-          <input type="text" id="auditFilterTenant" placeholder="Filter by tenant…" class="audit-filter-input">
-          <input type="text" id="auditFilterEvent" placeholder="Filter by event type…" class="audit-filter-input">
-          <button id="applyAuditFilters" class="btn btn-sm btn-outline">Apply Filters</button>
-        </div>
-        <div id="adminAuditList" class="admin-audit-list">
-          <div class="empty-state">No audit entries loaded.</div>
-        </div>
-      </div>
-
-    </div><!-- end tab-admin -->
-  </div><!-- end app-container -->
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>
 </body>
