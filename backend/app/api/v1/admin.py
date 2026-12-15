@@ -60,55 +60,10 @@ async def create_key(
     return ApiKeyResponse(**meta.to_dict())
 
 
-@router.get("/keys", response_model=list[ApiKeyUsage])
-async def list_keys(
-    tenant_id: str | None = Query(None, description="Filter by tenant_id"),
-    admin_key: str = Depends(verify_admin_key),
-):
-    """List all active API keys with today's usage and quota status."""
-    from app.services.key_store import key_store  # noqa: PLC0415
-
-    keys = key_store.list_keys(tenant_id=tenant_id)
-    result = []
-    for meta in keys:
-        usage = key_store.get_usage(meta.key)
-        req_used  = usage["requests"]
-        tok_used  = usage["tokens"]
-        req_limit = meta.quota_requests
-        tok_limit = meta.quota_tokens
-        result.append(ApiKeyUsage(
-            key_preview=meta.key[:16] + "…",
-            name=meta.name,
-            tenant_id=meta.tenant_id,
-            role=meta.role,
-            requests_used=req_used,
-            requests_limit=req_limit,
-            requests_remaining=max(0, req_limit - req_used) if req_limit else -1,
-            tokens_used=tok_used,
-            tokens_limit=tok_limit,
-            tokens_remaining=max(0, tok_limit - tok_used) if tok_limit else -1,
-            quota_pct_requests=round((req_used / req_limit * 100), 1) if req_limit else 0.0,
-            quota_pct_tokens=round((tok_used / tok_limit * 100), 1) if tok_limit else 0.0,
-            is_active=meta.is_active,
-        ))
-    return result
-
-
-@router.get("/keys/{key_id}/usage", response_model=ApiKeyUsage)
-async def get_key_usage(
-    key_id: str,
-    admin_key: str = Depends(verify_admin_key),
-):
-    """Return detailed usage and quota info for a single key."""
-    from app.services.key_store import key_store  # noqa: PLC0415
-
-    meta = key_store.get_key(key_id)
-    if meta is None:
-        raise HTTPException(status_code=404, detail=f"Key '{key_id[:16]}…' not found.")
-
-    usage = key_store.get_usage(key_id)
-    req_used  = usage["requests"]
-    tok_used  = usage["tokens"]
+def _build_key_usage(meta, key_store) -> ApiKeyUsage:
+    usage = key_store.get_usage(meta.key)
+    req_used = usage["requests"]
+    tok_used = usage["tokens"]
     req_limit = meta.quota_requests
     tok_limit = meta.quota_tokens
     return ApiKeyUsage(
@@ -128,30 +83,61 @@ async def get_key_usage(
     )
 
 
+@router.get("/keys", response_model=list[ApiKeyUsage])
+async def list_keys(
+    tenant_id: str | None = Query(None, description="Filter by tenant_id"),
+    admin_key: str = Depends(verify_admin_key),
+):
+    """List all active API keys with today's usage and quota status."""
+    from app.services.key_store import key_store  # noqa: PLC0415
+
+    keys = key_store.list_keys(tenant_id=tenant_id)
+    return [_build_key_usage(meta, key_store) for meta in keys]
+
+
+@router.get("/keys/{key_id}/usage", response_model=ApiKeyUsage)
+async def get_key_usage(
+    key_id: str,
+    admin_key: str = Depends(verify_admin_key),
+):
+    """Return detailed usage and quota info for a single key (supports prefix lookup)."""
+    from app.services.key_store import key_store  # noqa: PLC0415
+
+    meta = key_store.resolve_key(key_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail=f"Key '{key_id[:16]}…' not found.")
+
+    return _build_key_usage(meta, key_store)
+
+
 @router.delete("/keys/{key_id}", status_code=200)
 async def revoke_key(
     key_id: str,
     admin_key: str = Depends(verify_admin_key),
 ):
-    """Soft-revoke an API key. The key will immediately stop working."""
+    """Soft-revoke an API key (supports exact key or preview prefix)."""
     from app.services import audit_log  # noqa: PLC0415
     from app.services.key_store import key_store  # noqa: PLC0415
 
-    if key_id == admin_key:
+    meta = key_store.resolve_key(key_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail=f"Key '{key_id[:16]}…' not found.")
+
+    if meta.key == admin_key:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot revoke the key currently being used for this request.",
         )
-    revoked = key_store.revoke_key(key_id)
+    revoked = key_store.revoke_key(meta.key)
     if not revoked:
         raise HTTPException(status_code=404, detail=f"Key '{key_id[:16]}…' not found.")
 
     audit_log.log_event(
         "key_revoked", api_key=admin_key,
-        endpoint=f"/admin/keys/{key_id[:16]}",
-        method="DELETE", detail=f"Revoked key '{key_id[:16]}…'",
+        endpoint=f"/admin/keys/{meta.key[:16]}",
+        method="DELETE", detail=f"Revoked key '{meta.key[:16]}…'",
     )
-    return {"status": "revoked", "key_preview": key_id[:16] + "…", "message": "Key has been revoked."}
+    return {"status": "revoked", "key_preview": meta.key[:16] + "…", "message": "Key has been revoked."}
 
 
 # ── Audit log ─────────────────────────────────────────────────────────────────
@@ -209,29 +195,7 @@ async def admin_stats(admin_key: str = Depends(verify_admin_key)):
     today_start = _time.time() - 86400
     audit_today = sum(1 for e in today_events if e.get("timestamp", 0) >= today_start)
 
-    # Build usage list for all keys
-    usages = []
-    for meta in all_keys:
-        usage     = key_store.get_usage(meta.key)
-        req_used  = usage["requests"]
-        tok_used  = usage["tokens"]
-        req_limit = meta.quota_requests
-        tok_limit = meta.quota_tokens
-        usages.append(ApiKeyUsage(
-            key_preview=meta.key[:16] + "…",
-            name=meta.name,
-            tenant_id=meta.tenant_id,
-            role=meta.role,
-            requests_used=req_used,
-            requests_limit=req_limit,
-            requests_remaining=max(0, req_limit - req_used) if req_limit else -1,
-            tokens_used=tok_used,
-            tokens_limit=tok_limit,
-            tokens_remaining=max(0, tok_limit - tok_used) if tok_limit else -1,
-            quota_pct_requests=round((req_used / req_limit * 100), 1) if req_limit else 0.0,
-            quota_pct_tokens=round((tok_used / tok_limit * 100), 1) if tok_limit else 0.0,
-            is_active=meta.is_active,
-        ))
+    usages = [_build_key_usage(meta, key_store) for meta in all_keys]
 
     return AdminStatsResponse(
         total_active_keys=len(all_keys),

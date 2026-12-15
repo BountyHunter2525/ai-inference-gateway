@@ -199,6 +199,23 @@ class KeyStore:
                 logger.error(f"KeyStore Redis get error: {exc}")
         return None
 
+    def resolve_key(self, key_or_prefix: str) -> KeyMetadata | None:
+        """
+        Look up a key by exact value or an unambiguous >= 12-char prefix
+        (used by Admin UI preview tokens).
+        """
+        clean = key_or_prefix.rstrip("…")
+        exact = self.get_key(clean)
+        if exact is not None:
+            return exact
+        if len(clean) < 12:
+            return None
+        matches = [
+            k for k in self._load_all_keys()
+            if k.is_active and k.key.startswith(clean)
+        ]
+        return matches[0] if len(matches) == 1 else None
+
     def list_keys(self, tenant_id: str | None = None) -> list[KeyMetadata]:
         """List all active keys, optionally filtered by tenant_id."""
         keys = self._load_all_keys()
