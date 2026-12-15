@@ -73,8 +73,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_MAX_REQUESTS: int = 30
     RATE_LIMIT_WINDOW_SECONDS: int = 60
 
-    # LLM Providers: "mock", "huggingface", "openai", "groq", "openrouter"
-    DEFAULT_LLM_PROVIDER: str = "groq"
+    # LLM Providers: "mock", "huggingface", "openai", "groq", "openrouter", "claude"
+    DEFAULT_LLM_PROVIDER: str = "mock"
 
     # Groq Configuration (Free, Fast - GPT-OSS models)
     GROQ_API_KEY: str | None = None
@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # OpenRouter Configuration (Access to many models)
     OPENROUTER_API_KEY: str | None = None
     OPENROUTER_MODEL_NAME: str = "meta-llama/llama-3.1-8b-instruct:free"  # Free tier
+
+    # Anthropic Claude Configuration (Paid API - Best reasoning)
+    ANTHROPIC_API_KEY: str | None = None
+    ANTHROPIC_MODEL_NAME: str = "claude-3-5-sonnet-20241022"  # or "claude-3-haiku-20240307" for cheaper
 
     @property
     def valid_api_keys(self) -> list[str]:
